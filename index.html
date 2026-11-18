@@ -132,7 +132,7 @@
 <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" crossorigin="anonymous"></script>
 <!-- Bump the ?v= number whenever content.js changes so browsers fetch the new
      scenarios immediately instead of a cached copy. -->
-<script src="content.js?v=107"></script>
+<script src="content.js?v=108"></script>
 </head>
 <body>
 <div id="root"><div style="min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:ui-monospace,Menlo,monospace;color:#8a8a92;background:#08080a;font-size:12px;letter-spacing:1px">LOADING THE LAB…</div></div>
@@ -3216,7 +3216,7 @@ function DigitalSelStrip({ ch, idx, selected, onSelect, onSelectQuiet, onMute, o
   );
 }
 
-function DigitalChannelEditor({ ch, idx, srcLabel, pflLevel, onChange, onPhantomToggle, onInspect, powered, muteGroups, dcas }) {
+function DigitalChannelEditor({ ch, idx, srcLabel, pflLevel, onChange, onPhantomToggle, onInspect, powered, muteGroups, dcas, big16 = false }) {
   const set = (patch) => onChange({ ...ch, ...patch });
   const insp = (d) => { if (onInspect) onInspect(d); };
   const togglePhantom = onPhantomToggle ? () => onPhantomToggle() : () => set({ phantom: !ch.phantom });
