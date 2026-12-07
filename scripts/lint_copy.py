@@ -100,10 +100,13 @@ IMPERATIVE = re.compile(
 # other makes the lesson unwinnable (see check 5b). Keep in lockstep with the
 # SOURCES catalog in staging.html: MX-8 patches four inputs plus the FOH
 # playback line; the MX-16 band patches its fourteen inputs plus playback.
-MX8_SOURCES = {'vocal', 'vocal2', 'guitar', 'laptop', 'playback'}
+# 'hum' is not a SOURCES entry: computeAudio reports it as a pseudo-source
+# (ground-loop hum, state.groundLoop) on either board, so a max-only condition
+# on it is valid anywhere.
+MX8_SOURCES = {'vocal', 'vocal2', 'guitar', 'laptop', 'playback', 'hum'}
 MX16_SOURCES = {'kick', 'snare', 'hat', 'rack', 'floor', 'ohl', 'ohr', 'bass',
                 'egtr', 'agtr', 'keys', 'keysl', 'keysr',
-                'vx1', 'vx2', 'vx3', 'vx4', 'playback'}
+                'vx1', 'vx2', 'vx3', 'vx4', 'playback', 'hum'}
 
 baseline = {}
 bpath = os.path.join(HERE, 'copy-baseline.json')

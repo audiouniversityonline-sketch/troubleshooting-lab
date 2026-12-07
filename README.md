@@ -36,3 +36,11 @@ Follow those two and you can drop new levels any time without resetting a single
 ## Audio
 
 The app synthesizes its sound in the browser with the Web Audio API. It loads no audio files, so there is nothing to break across hosts. Sound starts off and resumes on the first click (browser autoplay policy).
+
+## Checks
+
+Run all three before promoting anything. Each needs no browser.
+
+- `python3 scripts/lint_copy.py` checks lesson copy against the glossary and the voice rules.
+- `node scripts/check_syntax.js` parses every babel block in both HTML files (needs `BABEL_STANDALONE`).
+- `node scripts/replay_lessons.js` loads each member lesson against the real engine, confirms it starts unsolved, plays its own hint steps and confirms the win (needs `BABEL_STANDALONE`). Add a solver line for every new lesson.

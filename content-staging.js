@@ -61,6 +61,8 @@ window.GLOSSARY = {
   'condenser microphone': 'A microphone with active electronics inside, which require power.',
   'phantom power':        'Power required for active DIs and microphones (usually provided by the microphone preamp).',
   'DI box':               'A device used when connecting a high-impedance source (instrument, laptop, etc) to a low-impedance input (mixer input).',
+  'ground loop': 'A hum caused when two pieces of gear are connected to ground through more than one path.',
+  'ground lift': 'A switch, usually on a DI box, that disconnects the audio ground between the two sides to break a ground loop.',
   'active DI':            'A DI that requires external power (usually from a battery or phantom power). Usually used with passive sources.',
   'passive DI':           'A DI that requires no power. Usually used with active sources.',
   'high-pass filter':     'Reduces energy below a set frequency. Also called low-cut.',
@@ -1901,7 +1903,7 @@ window.MONITOR_WORLD = [
     defs: ['feedback', 'high-pass filter'],
     hint: 'Turning the aux send down stops the ring. It also takes the vocal out of the wedge, and the ring comes back as soon as you turn the send up again. Fix it on the channel instead of at the send.',
     hints: [
-      { title: 'The high-pass filter', target: 'ch1-hpf', text: 'Wedge 1 is ringing low and boomy. Engage HPF on channel 1 to clear it, and leave the aux send where it is.', done: (ctx) => !!(ctx.state.channels[0] && ctx.state.channels[0].highpass && !ctx.feedback) },
+      { title: 'The high-pass filter', target: 'ch1-hpf', text: 'Engage HPF on channel 1 to clear the low, boomy ring in Wedge 1, and leave the aux send where it is.', done: (ctx) => !!(ctx.state.channels[0] && ctx.state.channels[0].highpass && !ctx.feedback) },
     ],
     sabotage: (s) => {
       // This wedge's resonance sits at 100 Hz, exactly where an HPF works.
@@ -1941,7 +1943,7 @@ window.MONITOR_WORLD = [
   },
   {
     id: 'mwMoreMe',
-    title: 'More me',
+    title: 'More Me',
     task: true,
     involves: [1, 2, 3, 4],
     conditions: [
@@ -1966,7 +1968,7 @@ window.MONITOR_WORLD = [
       s.channels[3].aux1 = 0.4;
       return s;
     },
-    solution: 'When a wedge is already as loud as it can go, more of one thing means less of everything else.',
+    solution: 'The singer asked for more of themself, and the wedge was already as loud as it could safely go. Turning the other sources down made the vocal stand out without pushing the wedge closer to feedback.',
     defaultInspect: 'wedge',
   },
   {
@@ -1991,7 +1993,7 @@ window.MONITOR_WORLD = [
     ],
     hint: 'Turning the aux send down stops the ring, but it also takes the singer out of the wedge. Leave the send where it is and cut the ring out in the Monitor EQ instead.',
     hints: [
-      { title: 'Cut the ringing frequency', target: 'out-wedge1', text: 'Wedge 1 is ringing. Open its Monitor EQ and cut the glowing band by 3 to 6 dB until the ring stops.', done: (ctx) => !ctx.feedback && (((ctx.state.outputs.wedge || {}).eq) || []).some((v) => v < 0) },
+      { title: 'Cut the ringing frequency', target: 'out-wedge1', text: 'Open the Monitor EQ on Wedge 1 and cut the glowing band by 3 to 6 dB until the ring stops.', done: (ctx) => !ctx.feedback && (((ctx.state.outputs.wedge || {}).eq) || []).some((v) => v < 0) },
     ],
     sabotage: (s) => {
       // One 2.5 kHz resonance (band 16), spiked so Wedge 1 loads ringing at the
@@ -2490,7 +2492,7 @@ window.INPUT_SETUP = [
     hint: 'Everything you need is in the channel 1 strip: GAIN is the knob near the top, PFL and MUTE are buttons, and the fader is the slider at the bottom. PFL and MUTE both toggle, so a second press turns each one off. Watch the meter while you turn GAIN, and stop while the red lights at the very top are still off. Unity is the U printed next to the fader, not the top of the fader\'s travel.',
     hints: [
       { title: 'Check it in PFL', target: 'ch1-pfl', text: 'Press PFL on channel 1.', done: (ctx) => !!(ctx.pflChecked || (ctx.state.channels[0] && ctx.state.channels[0].solo)) },
-      { title: 'Set the gain', target: 'ch1-gain', text: 'Turn GAIN until the input meter sits in the healthy zone.', done: (ctx) => !!(ctx.gainStatus && ctx.gainStatus.input) },
+      { title: 'Set the gain', target: 'ch1-gain', text: 'Turn GAIN up until the input meter peaks near the top of the green.', done: (ctx) => !!(ctx.gainStatus && ctx.gainStatus.input) },
       { title: 'Open the channel', target: 'ch1-fader', text: 'Disengage PFL, unmute channel 1, and set the fader to unity.', done: (ctx) => !!(ctx.gainStatus && ctx.gainStatus.fader && hintReaches(ctx, 'vocal', 'pa', 0.3)) },
     ],
     sabotage: (s) => {
@@ -2519,9 +2521,9 @@ window.INPUT_SETUP = [
     defs: ['dynamic microphone', 'condenser microphone', 'phantom power'],
     hint: 'Switch +48V on while channel 2 is muted and its PFL is disengaged, so the thump reaches neither the speakers nor your headphones. Channel 1 needs no power at all. On either channel the order is the same: engage PFL, set the GAIN by the meter, switch MUTE off, move the fader to unity.',
     hints: [
-      { title: 'The dynamic first', target: 'ch1-strip', text: 'On channel 1: engage PFL, set GAIN by the meter, MUTE off, fader to unity (U).', done: (ctx) => !!(hintReaches(ctx, 'vocal', 'pa', 0.3) && ctx.pflChannels && ctx.pflChannels[1]) },
+      { title: 'The dynamic first', target: 'ch1-strip', text: 'Engage PFL on channel 1, set GAIN by the meter, switch MUTE off, and move the fader to unity (U).', done: (ctx) => !!(hintReaches(ctx, 'vocal', 'pa', 0.3) && ctx.pflChannels && ctx.pflChannels[1]) },
       { title: 'Power the condenser', target: 'ch2-phantom', text: 'Make sure MUTE is engaged on channel 2, then switch on +48V.', done: (ctx) => !!(ctx.state.channels[1] && ctx.state.channels[1].phantom) },
-      { title: 'Bring in channel 2', target: 'ch2-strip', text: 'On channel 2: engage PFL, set GAIN by the meter, MUTE off, fader to unity.', done: (ctx) => !!(hintReaches(ctx, 'vocal2', 'pa', 0.3) && ctx.pflChannels && ctx.pflChannels[2]) },
+      { title: 'Bring in channel 2', target: 'ch2-strip', text: 'Engage PFL on channel 2, set GAIN by the meter, switch MUTE off, and move the fader to unity.', done: (ctx) => !!(hintReaches(ctx, 'vocal2', 'pa', 0.3) && ctx.pflChannels && ctx.pflChannels[2]) },
     ],
     sabotage: (s) => {
       // System up; both vocal channels down with half-healthy gain, phantom off
@@ -2548,11 +2550,11 @@ window.INPUT_SETUP = [
     ],
     topology: { paRig: 'powered' },
     defs: ['DI box', 'active DI', 'passive DI'],
-    hint: 'The source cards sit at the stage inputs, and each one names the instrument and its DI type. Only the active DI takes +48V. When you set GAIN, the meter should read about 0.',
+    hint: 'The source cards sit at the stage inputs, and each one names the instrument and its DI type. Only the active DI takes +48V. Set each GAIN so the input meter peaks near the top of the green.',
     hints: [
       { title: 'Power the active DI', target: 'ch3-phantom', text: 'Use the source cards on stage to find which channel has the active DI, mute that channel, then switch on +48V.', done: (ctx) => !!(ctx.state.channels[2] && ctx.state.channels[2].phantom) },
-      { title: 'Bring in the bass', target: 'ch3-strip', text: 'On channel 3, engage PFL, set GAIN by the meter, unmute, fader to unity.', done: (ctx) => !!(hintReaches(ctx, 'guitar', 'pa', 0.3) && ctx.pflChannels && ctx.pflChannels[3]) },
-      { title: 'Bring in the keys', target: 'ch4-strip', text: 'On channel 4, engage PFL, set GAIN by the meter, unmute, fader to unity, leave +48V off.', done: (ctx) => !!(hintReaches(ctx, 'laptop', 'pa', 0.3) && ctx.pflChannels && ctx.pflChannels[4]) },
+      { title: 'Bring in the bass', target: 'ch3-strip', text: 'Engage PFL on channel 3, set GAIN by the meter, switch MUTE off, and move the fader to unity.', done: (ctx) => !!(hintReaches(ctx, 'guitar', 'pa', 0.3) && ctx.pflChannels && ctx.pflChannels[3]) },
+      { title: 'Bring in the keys', target: 'ch4-strip', text: 'Engage PFL on channel 4, set GAIN by the meter, switch MUTE off, and move the fader to unity. Leave +48V off.', done: (ctx) => !!(hintReaches(ctx, 'laptop', 'pa', 0.3) && ctx.pflChannels && ctx.pflChannels[4]) },
     ],
     sabotage: (s) => {
       // System up; both DI channels down, phantom off, half-healthy gain. The
@@ -2581,10 +2583,10 @@ window.INPUT_SETUP = [
     ],
     topology: { paRig: 'powered' },
     defs: ['gain structure', 'headroom'],
-    hint: 'The GAIN knob at the top of channel 4 is nearly off, so the fader is doing all the work. Press PFL on channel 4, raise the GAIN until the input meter reads strong, then slide the fader back down to the U mark.',
+    hint: 'The GAIN knob at the top of channel 4 is nearly off, so the fader is doing all the work. Press PFL on channel 4, raise the GAIN until the input meter peaks near the top of the green, then slide the fader back down to the U mark.',
     hints: [
       { title: 'Find the weak signal', target: 'ch4-strip', text: 'Press PFL on channel 4 and read the input meter.', done: (ctx) => !!(ctx.pflChecked || (ctx.state.channels[3] && ctx.state.channels[3].solo)) },
-      { title: 'Set level at the input', target: 'ch4-gain', text: 'Turn GAIN up until the input meter reads strong, never touching the top.', done: (ctx) => !!(ctx.gainStatus && ctx.gainStatus.input) },
+      { title: 'Set level at the input', target: 'ch4-gain', text: 'Turn GAIN up until the input meter peaks near the top of the green, never touching the top.', done: (ctx) => !!(ctx.gainStatus && ctx.gainStatus.input) },
       { title: 'Reset the fader', target: 'ch4-fader', text: 'Slide the channel 4 fader down to the U mark.', done: (ctx) => !!(ctx.gainStatus && ctx.gainStatus.fader) },
     ],
     sabotage: (s) => {
@@ -2603,7 +2605,7 @@ window.INPUT_SETUP = [
   },
   {
     id: 'is5',
-    title: 'Vocal 2 Drops Out',
+    title: 'Vocal 2 Is Silent',
     task: true,
     involves: [1, 2, 3, 4],
     conditions: [
@@ -2635,6 +2637,49 @@ window.INPUT_SETUP = [
     solution: 'Channel 2\'s +48V was off, and a condenser microphone makes no signal without it. Muting first kept the speakers from popping when the power came on.',
     defaultInspect: 'pa',
   },
+  {
+    id: 'isHum',
+    title: 'Track Down the Hum',
+    task: true,
+    involves: [1, 2, 3, 4],
+    // Win: the whole band back in the mains AND the hum gone from every speaker.
+    // 'hum' is a computed pseudo-source in computeAudio (state.groundLoop), so
+    // the objective list shows its live level like any other source.
+    conditions: [
+      { source: 'vocal', dest: 'pa', min: 0.3 },
+      { source: 'vocal2', dest: 'pa', min: 0.3 },
+      { source: 'guitar', dest: 'pa', min: 0.3 },
+      { source: 'laptop', dest: 'pa', min: 0.3 },
+      { source: 'hum', dest: 'pa', max: 0.004 },
+    ],
+    topology: { paRig: 'powered' },
+    defs: ['DI box', 'ground loop', 'ground lift'],
+    hint: 'A hum that stays steady while the music comes and goes is coming from a connection, not an instrument. Mute one channel at a time to find which one carries it. The keyboard and the console are plugged into different outlets, so the fix is the ground lift on that DI. Never take the ground pin off a power cable to stop a hum.',
+    hints: [
+      { title: 'Find the channel', target: ['ch1-mute', 'ch2-mute', 'ch3-mute', 'ch4-mute'], text: 'Mute one channel at a time and watch the Hum level in the objectives. When it drops to zero, you have found the channel it is on.', done: (ctx) => !!(ctx.state.channels[3] && ctx.state.channels[3].mute) },
+      { title: 'Lift the ground', target: 'gndlift-laptop', text: 'Press GND LIFT on the Keyboard DI on the stage.', done: (ctx) => !!(ctx.state.groundLift && ctx.state.groundLift.laptop) },
+      { title: 'Bring the keys back', target: 'ch4-mute', text: 'Switch MUTE off on channel 4 and check that the hum stays gone.', done: (ctx) => !!(ctx.state.groundLift && ctx.state.groundLift.laptop) && hintReaches(ctx, 'laptop', 'pa', 0.3) },
+    ],
+    sabotage: (s) => {
+      // The whole band live and healthy (the is5 board, with Vocal 2's +48V on),
+      // plus a ground loop on the keys: the keyboard is grounded at its own
+      // outlet, the console at another, and the DI joins them through the cable
+      // shield. Steady hum on channel 4, whether the keys are playing or not.
+      s.channels[0].mute = false; s.channels[0].fader = 0.72; s.channels[0].gain = window.HEALTHY_GAIN_BY_CH[0]; s.channels[0].phantom = false;
+      s.channels[1].mute = false; s.channels[1].fader = 0.72; s.channels[1].gain = window.HEALTHY_GAIN_BY_CH[1]; s.channels[1].phantom = true;
+      s.channels[2].mute = false; s.channels[2].fader = 0.72; s.channels[2].gain = window.HEALTHY_GAIN_BY_CH[2]; s.channels[2].phantom = true;
+      s.channels[3].mute = false; s.channels[3].fader = 0.72; s.channels[3].gain = window.HEALTHY_GAIN_BY_CH[3]; s.channels[3].phantom = false;
+      s.master.mute = false; s.master.fader = 0.75;
+      s.outputs.pa_l.volume = 0.6; s.outputs.pa_r.volume = 0.6;
+      s.outputs.wedge.on = true; s.outputs.wedge.volume = 0.6; s.outputs.wedge.mute = false;
+      s.outputs.wedge2.on = true; s.outputs.wedge2.volume = 0.6; s.outputs.wedge2.mute = false;
+      s.groundLoop = { laptop: true };
+      s.groundLift = {};
+      return s;
+    },
+    solution: 'The keyboard and the console were grounded through different outlets, and the DI cable connected the two grounds into a loop. The ground lift breaks that loop in the audio cable while both power cables keep their safety ground.',
+    defaultInspect: 'pa',
+  },
 ];
 
 
@@ -2658,7 +2703,7 @@ window.SYSTEM_LEVEL = [
     // speakers stay low; setting the room level is the next lessons.
     gainStructure: { refChannel: 7, unity: 0.75, faderTol: 0.06 },
     conditions: [],
-    hint: 'A reference track is music you know well. You set the system by it, so the level is honest before a single microphone is on.',
+    hint: 'A reference track is music you know well. You set the system with it before any microphone is on, so every level after it has a known starting point.',
     hints: [
       { title: 'Open the playback channel', target: ['ch7-mute', 'ch7-fader'], text: 'Switch MUTE off on the playback channel and raise its fader to the U mark.', done: (ctx) => ctx.state.channels[6] && !ctx.state.channels[6].mute && Math.abs(ctx.state.channels[6].fader - 0.75) <= 0.06 },
       { title: 'Main fader to unity', target: ['master-section', 'master-fader'], text: 'Unmute MAIN and set the MAIN fader to the U mark.', done: (ctx) => !ctx.state.master.mute && Math.abs(ctx.state.master.fader - 0.75) <= 0.06 },
@@ -2706,7 +2751,7 @@ window.SYSTEM_LEVEL = [
     // at unity. A condition with BOTH min and max renders a target band on
     // the loudness meter, which is what the student aims at.
     conditions: [
-      { source: 'laptop', dest: 'pa', min: 0.30, max: 0.65 },
+      { source: 'playback', dest: 'pa', min: 0.30, max: 0.65 },
     ],
     hint: 'Leave the MAIN fader at unity. If you set the audience level with the master fader instead, you lose your reference and every show starts from a different place.',
     hints: [
@@ -2800,7 +2845,7 @@ window.BIG_BOARD = [
     conditions: [
       { source: 'vx2', dest: 'pa', min: 0.25 },
     ],
-    hint: 'Sixteen strips look alike. The Input List is the paperwork that says which input is on which channel, so you read it instead of hunting.',
+    hint: 'Sixteen inputs look alike. The Input List is the paperwork that says which input is on which channel, so you read it instead of hunting.',
     hints: [
       { title: 'Find Vocal 2 on the Input List', target: ['iolist', 'iolist-ch12'], text: 'Press INPUT LIST and read down to the row for Vocal 2.', done: (ctx) => !!ctx.ioListOpen },
       { title: 'Bring channel 12 up', target: ['ch12-mute', 'ch12-fader'], text: 'Switch MUTE off on channel 12 and raise its fader until Vocal 2 is in the main mix.', done: (ctx) => hintReaches(ctx, 'vx2', 'pa', 0.25) },
@@ -2858,7 +2903,7 @@ window.BIG_BOARD = [
       const b = bandUp16(window.bandState());
       return b;
     },
-    solution: 'The keys player has themself in their own wedge. Four wedges means four separate mixes, and each one is built the same way.',
+    solution: 'The keys player now hears the keys in their own wedge. Four wedges means four separate mixes, and each one is built the same way.',
     defaultInspect: 'wedge3',
   },
 ];
@@ -2932,12 +2977,12 @@ window.SOUNDCHECK = [
     requirePflCheck: true,
     gainStructure: { inputBandAll: [0.645, 4.566], inputChannels: [1, 2, 3, 4, 5, 6], gainOnly: true },
     conditions: [],
-    hint: 'Set the level at the top of the chain, in your headphones, one channel at a time. Aim for peaks near the top of the green with the red left alone.',
+    hint: 'Set the level at the top of the chain, in your headphones, one channel at a time. Aim for peaks near the top of the green with the red left alone. The overheads are condensers, so mute them before you switch on +48V.',
     hints: [
       { title: 'Kick', target: ['ch1-pfl', 'ch1-gain', 'ch1-inputmeter'], text: 'Press PFL on channel 1 and turn GAIN up until the input meter peaks near the top of the green.', done: (ctx) => { var l = (ctx.audio.chanInBaseline || [])[0] || 0; return l >= 0.645 && l <= 4.566; } },
       { title: 'Snare', target: ['ch2-pfl', 'ch2-gain', 'ch2-inputmeter'], text: 'Do the same on channel 2.', done: (ctx) => { var l = (ctx.audio.chanInBaseline || [])[1] || 0; return l >= 0.645 && l <= 4.566; } },
       { title: 'Toms', target: ['ch3-gain', 'ch4-gain'], text: 'Do the same on channels 3 and 4.', done: (ctx) => [2, 3].every((i) => { var l = (ctx.audio.chanInBaseline || [])[i] || 0; return l >= 0.645 && l <= 4.566; }) },
-      { title: 'Overheads', target: ['ch5-phantom', 'ch5-gain', 'ch6-gain'], text: 'Switch +48V on for channels 5 and 6, then set their gains the same way.', done: (ctx) => [4, 5].every((i) => { var l = (ctx.audio.chanInBaseline || [])[i] || 0; return l >= 0.645 && l <= 4.566; }) },
+      { title: 'Overheads', target: ['ch5-mute', 'ch6-mute', 'ch5-phantom', 'ch5-gain', 'ch6-gain'], text: 'Switch MUTE on for channels 5 and 6, switch +48V on for both, set their gains the same way, then switch MUTE off.', done: (ctx) => [4, 5].every((i) => { var l = (ctx.audio.chanInBaseline || [])[i] || 0; return l >= 0.645 && l <= 4.566; }) },
     ],
     sabotage: (s) => {
       const b = bandUp16(window.bandState());
@@ -2956,9 +3001,9 @@ window.SOUNDCHECK = [
     requirePflCheck: true,
     gainStructure: { inputBandAll: [0.645, 4.566], inputChannels: [7, 8, 9, 10, 11, 12, 13, 14], gainOnly: true },
     conditions: [],
-    hint: 'The bass is on an active DI, so it needs +48V before it passes anything. The acoustic guitar and the keys are on passive DIs and need none.',
+    hint: 'The bass is on an active DI, so it needs +48V before it passes anything. Mute channel 7 before you switch it on. The acoustic guitar and the keys are on passive DIs and need none.',
     hints: [
-      { title: 'Bass', target: ['ch7-phantom', 'ch7-pfl', 'ch7-gain'], text: 'Switch +48V on for channel 7, press PFL, and set GAIN by the input meter.', done: (ctx) => { var l = (ctx.audio.chanInBaseline || [])[6] || 0; return l >= 0.645 && l <= 4.566; } },
+      { title: 'Bass', target: ['ch7-mute', 'ch7-phantom', 'ch7-pfl', 'ch7-gain'], text: 'Switch MUTE on for channel 7, switch +48V on, then press PFL, set GAIN by the input meter, and switch MUTE off.', done: (ctx) => { var l = (ctx.audio.chanInBaseline || [])[6] || 0; return l >= 0.645 && l <= 4.566; } },
       { title: 'Guitars', target: ['ch8-gain', 'ch9-gain'], text: 'Set GAIN on channels 8 and 9 the same way.', done: (ctx) => [7, 8].every((i) => { var l = (ctx.audio.chanInBaseline || [])[i] || 0; return l >= 0.645 && l <= 4.566; }) },
       { title: 'Keys', target: ['ch10-gain'], text: 'Set GAIN on channel 10.', done: (ctx) => { var l = (ctx.audio.chanInBaseline || [])[9] || 0; return l >= 0.645 && l <= 4.566; } },
       { title: 'Vocals', target: ['ch11-gain', 'ch12-gain', 'ch13-gain', 'ch14-gain'], text: 'Set GAIN on channels 11 to 14, one at a time.', done: (ctx) => [10, 11, 12, 13].every((i) => { var l = (ctx.audio.chanInBaseline || [])[i] || 0; return l >= 0.645 && l <= 4.566; }) },
@@ -3025,7 +3070,7 @@ window.SOUNDCHECK = [
       b.channels.forEach((c) => { c.aux1 = 0; c.aux2 = 0; c.aux3 = 0; c.aux4 = 0; });
       return b;
     },
-    solution: 'Every performer hears themself. Each wedge is its own mix, fed from its own aux send, and none of them changed the main mix.',
+    solution: 'Every performer hears their own voice. Each wedge is its own mix, fed from its own aux send, and none of them changed the main mix.',
     defaultInspect: 'wedge',
   },
   {
@@ -3049,8 +3094,12 @@ window.SOUNDCHECK = [
       { source: 'vx2',  dest: 'wedge2', min: 0.5 },
       { source: 'vx3',  dest: 'wedge3', min: 0.5 },
       { source: 'ohl',  dest: 'wedge',  max: 0.05 },
+      { source: 'ohr',  dest: 'wedge',  max: 0.05 },
+      { source: 'ohl',  dest: 'wedge2', max: 0.05 },
       { source: 'ohr',  dest: 'wedge2', max: 0.05 },
       { source: 'ohl',  dest: 'wedge3', max: 0.05 },
+      { source: 'ohr',  dest: 'wedge3', max: 0.05 },
+      { source: 'ohl',  dest: 'wedge4', max: 0.05 },
       { source: 'ohr',  dest: 'wedge4', max: 0.05 },
     ],
     hint: 'Keep each player louder in their own wedge than anything you add around them. Push an instrument past their own voice and you have made their monitor worse. Overheads pick up the whole stage, so they stay out of the wedges.',
@@ -3184,7 +3233,7 @@ window.MANAGE_FEEDBACK = [
     defs: ['feedback'],
     hint: 'The squeal is a loop: the mic hears Wedge 1, the wedge plays it back into the mic, and it builds on itself. Break the loop and it stops. The fastest way is to take the wedge send down.',
     hints: [
-      { title: 'Stop the squeal', target: 'ch1-aux', text: 'Wedge 1 is squealing. Pull AUX 1 on the Vocal 1 input channel down until it stops.', done: (ctx) => !ctx.feedback },
+      { title: 'Stop the squeal', target: 'ch1-aux', text: 'Pull AUX 1 on the Vocal 1 input channel down until Wedge 1 stops squealing.', done: (ctx) => !ctx.feedback },
     ],
     involves: [1, 2, 3, 4],
     conditions: [],
@@ -3216,7 +3265,7 @@ window.MANAGE_FEEDBACK = [
     task: true,
     defs: ['polar pattern', 'null', 'feedback'],
     requireMargin: { wedge: 6 },
-    hint: 'Nothing on the console is wrong here. The mic is the problem. A floor wedge sits low and close, about 70 degrees below the capsule, so it is not behind the mic, it is under it. That puts it around 120 degrees off the front, where a supercardioid and a hypercardioid both reject hard and a cardioid barely rejects at all. Open PLACEMENT on the Vocal 1 mic and watch the WEDGE PATH number as you change the pattern.',
+    hint: 'Nothing on the console is wrong here. The mic is the problem. A floor wedge sits low and close, about 70 degrees below the capsule, so it is not behind the mic, it is under it. That puts it around 120 degrees off the front, where a supercardioid and a hypercardioid both reject hard and a cardioid only rejects about 6 dB. Open PLACEMENT on the Vocal 1 mic and watch the WEDGE PATH number as you change the pattern.',
     hints: [
       { title: 'Point the null at the wedge', target: 'placement-vocal', text: 'Open PLACEMENT on the Vocal 1 mic and put a null on the wedge, with the pattern or the tilt, until Wedge 1 reads at least +6 dB to feedback.', done: (ctx) => { const fm = window.feedbackMargins ? window.feedbackMargins(ctx.state, ctx.audio) : null; const c = ctx.audio && ctx.audio.contributions && ctx.audio.contributions.vocal; return !ctx.feedback && !!fm && -fm.wedge >= 6 && !!c && (c.wedge || 0) >= 0.25; } },
     ],
@@ -3240,7 +3289,7 @@ window.MANAGE_FEEDBACK = [
       s.micSetup = { vocal: { pattern: 'cardioid', az: 180, tilt: 10 } };
       return s;
     },
-    solution: 'A floor wedge is not straight behind the mic, it is low and close, about 70 degrees under the capsule and roughly 120 degrees off the front. A cardioid rejects straight out the back, so hardly any of that rejection reaches the wedge and the number barely moves. A supercardioid nulls near 125 degrees and a hypercardioid near 110, so both of them put real rejection where the wedge actually sits. That is why reaching for a supercardioid or a hypercardioid on a stage vocal buys you level that a cardioid cannot. A cardioid can still get there, but only by tilting the mic well up so its back end swings down onto the wedge.',
+    solution: 'A floor wedge is not straight behind the mic, it is low and close, about 70 degrees under the capsule and roughly 120 degrees off the front. A cardioid rejects most straight out the back, so at 120 degrees it only takes about 6 dB off the wedge. A supercardioid nulls near 125 degrees and a hypercardioid near 110, so both of them put real rejection where the wedge actually sits. That is why reaching for a supercardioid or a hypercardioid on a stage vocal buys you level that a cardioid cannot. A cardioid can still get there, but only by tilting the mic well up so its back end swings down onto the wedge.',
     defaultInspect: 'wedge',
   },
   {
@@ -3270,7 +3319,7 @@ window.MANAGE_FEEDBACK = [
       s.paLine = -1.0;
       return s;
     },
-    solution: 'Every open microphone belongs behind the front face of the main speakers, and where those speakers stand is one fact about the system, not a setting on each mic. Stand above the stage and look down: if a mic is out past the boxes, no pattern, no EQ and no gain trimming will save it. Once the mics are behind the mains line, the spacing and the cabinet do the work for you.',
+    solution: 'Every open microphone belongs behind the front face of the main speakers, and where those speakers stand is one fact about the system, not a setting on each mic. If a mic is out in front of the speakers, changing its pattern or the EQ helps very little, and turning it down only trades away level. Moving the speakers so the mics sit behind them is the fix.',
     defaultInspect: 'pa',
   },
   {
@@ -3305,7 +3354,7 @@ window.MANAGE_FEEDBACK = [
     ],
     hint: 'Turning the send down would stop the ring but lose the singer. Leave it up and cut the one frequency that is ringing on the Monitor EQ instead. Cut only that band, and only as far as it takes to stop the ring.',
     hints: [
-      { title: 'Cut the ringing frequency', target: 'out-wedge1', text: 'Wedge 1 is ringing. Open its Monitor EQ and cut the glowing band by 3 to 6 dB until the ring stops.', done: (ctx) => !ctx.feedback && (((ctx.state.outputs.wedge || {}).eq) || []).some((v) => v < 0) },
+      { title: 'Cut the ringing frequency', target: 'out-wedge1', text: 'Open the Monitor EQ on Wedge 1 and cut the glowing band by 3 to 6 dB until the ring stops.', done: (ctx) => !ctx.feedback && (((ctx.state.outputs.wedge || {}).eq) || []).some((v) => v < 0) },
     ],
     sabotage: (s) => {
       // One 1.6 kHz resonance (band 14), spiked so Wedge 1 loads ringing on
@@ -3336,7 +3385,7 @@ window.MANAGE_FEEDBACK = [
     ],
     hint: 'This ring is low and boomy, down where stage rumble and the wedge cabinet live. The high-pass filter clears out that low end without touching the voice. Leave it off on a bass or kick channel, where those lows are the instrument.',
     hints: [
-      { title: 'High-pass the low ring', target: 'ch1-hpf', text: 'Wedge 1 is ringing low and boomy. Engage HPF on channel 1 to clear it, and leave the send where it is.', done: (ctx) => !!(ctx.state.channels[0] && ctx.state.channels[0].highpass && !ctx.feedback) },
+      { title: 'High-pass the low ring', target: 'ch1-hpf', text: 'Engage HPF on channel 1 to clear the low, boomy ring in Wedge 1, and leave the send where it is.', done: (ctx) => !!(ctx.state.channels[0] && ctx.state.channels[0].highpass && !ctx.feedback) },
     ],
     sabotage: (s) => {
       // One 100 Hz resonance (band 2), in HPF territory: the high-pass clears it
@@ -3364,7 +3413,13 @@ window.MANAGE_FEEDBACK = [
 // lessons, no drafts) — the whole promise is number-matching, so they have to be
 // exact.
 //
-// >>> OPEN DECISION, SECTION 4 <<<
+// SECTION 4, RESOLVED 2026-12-07: the "Powering Up the System" video was
+// never published (Circle still shows 17 lessons: 4.1 Channel Strip, 4.2
+// Auxes/Busses/Master, 4.3 Calibrating). The codes below now match the
+// published course, and the three POWER rows sit in their own LAB group. If
+// that video ships later, retag 4.2 -> 4.3 and 4.3 -> 4.4 and move POWER to 4.1.
+//
+// >>> (history) OPEN DECISION, SECTION 4 <<<
 // These codes assume a new "Powering Up the System" video goes in as S4.L1,
 // bumping Channel Strip -> 4.2, Busses -> 4.3, Calibrating -> 4.4. That video
 // does not exist yet: the published Section 4 is 4.1 Channel Strip, 4.2 Auxes/
@@ -3380,9 +3435,8 @@ window.MANAGE_FEEDBACK = [
 //                        Kyle's existing walkthrough videos cover it instead
 //   5.4 Workbox        - physical kit
 //
-// PENDING mechanic (rows appear once it is built):
-//   3.3 hum / ground lift. (Routing shipped v220-v222 and mic placement shipped
-//   v224-v225; both are now placed above.)
+// Every planned mechanic is now built: routing (v220-v222), mic placement
+// (v224-v225) and hum / ground lift (v243, isHum under 3.3).
 // ============================================================
 window.LS101_TRACK = [
   { code: '1.1', lesson: 'Signal Flow', id: 'pt0' },
@@ -3403,22 +3457,23 @@ window.LS101_TRACK = [
   { code: '3.2', lesson: 'Microphone Feedback', id: 'fb4' },
   { code: '3.2', lesson: 'Microphone Feedback', id: 'fb5' },
   { code: '3.3', lesson: 'DI Boxes', id: 'is3' },
-  { code: '4.1', lesson: 'Powering Up the System', id: 'pwPop' },
-  { code: '4.1', lesson: 'Powering Up the System', id: 'pwUp' },
-  { code: '4.1', lesson: 'Powering Up the System', id: 'pwDown' },
+  { code: '3.3', lesson: 'DI Boxes', id: 'isHum' },
+  { code: 'LAB', lesson: 'Powering the System', id: 'pwPop' },
+  { code: 'LAB', lesson: 'Powering the System', id: 'pwUp' },
+  { code: 'LAB', lesson: 'Powering the System', id: 'pwDown' },
   // Master section first (Start Here 106 is the only step-by-step teaching of
   // the LR assign), then the aux sends the rest of the lesson is about.
-  { code: '4.3', lesson: 'Auxes, Busses & Master Section', id: 106 },
-  { code: '4.3', lesson: 'Auxes, Busses & Master Section', id: 'mw1' },
-  { code: '4.3', lesson: 'Auxes, Busses & Master Section', id: 'mw2' },
-  { code: '4.3', lesson: 'Auxes, Busses & Master Section', id: 'mw3' },
-  { code: '4.3', lesson: 'Auxes, Busses & Master Section', id: 'mw4' },
-  { code: '4.3', lesson: 'Auxes, Busses & Master Section', id: 'mwMoreMe' },
-  { code: '4.4', lesson: 'Calibrating the System', id: 'is1' },
-  { code: '4.4', lesson: 'Calibrating the System', id: 'sy1' },
-  { code: '4.4', lesson: 'Calibrating the System', id: 'sy2' },
-  { code: '4.4', lesson: 'Calibrating the System', id: 'sy3' },
-  { code: '4.4', lesson: 'Calibrating the System', id: 'sy4' },
+  { code: '4.2', lesson: 'Auxes, Busses & Master Section', id: 106 },
+  { code: '4.2', lesson: 'Auxes, Busses & Master Section', id: 'mw1' },
+  { code: '4.2', lesson: 'Auxes, Busses & Master Section', id: 'mw2' },
+  { code: '4.2', lesson: 'Auxes, Busses & Master Section', id: 'mw3' },
+  { code: '4.2', lesson: 'Auxes, Busses & Master Section', id: 'mw4' },
+  { code: '4.2', lesson: 'Auxes, Busses & Master Section', id: 'mwMoreMe' },
+  { code: '4.3', lesson: 'Calibrating the System', id: 'is1' },
+  { code: '4.3', lesson: 'Calibrating the System', id: 'sy1' },
+  { code: '4.3', lesson: 'Calibrating the System', id: 'sy2' },
+  { code: '4.3', lesson: 'Calibrating the System', id: 'sy3' },
+  { code: '4.3', lesson: 'Calibrating the System', id: 'sy4' },
   // Lab orientation, not an LS101 lesson: the soundcheck and the capstone both
   // run on the 16-channel board, so this comes first or they arrive cold.
   { code: 'LAB', lesson: 'Using the 16-Channel Board', id: 'bg1' },
