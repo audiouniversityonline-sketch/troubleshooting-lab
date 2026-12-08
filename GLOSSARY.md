@@ -53,6 +53,8 @@ Allen & Heath, Behringer and Crown documentation, then rewritten by Kyle.
 | DI box | A device used when connecting a high-impedance source (instrument, laptop, etc) to a low-impedance input (mixer input). |
 | active DI | A DI that requires external power (usually from a battery or phantom power). Usually used with passive sources. |
 | passive DI | A DI that requires no power. Usually used with active sources. |
+| ground loop | A hum caused when two pieces of gear are connected to ground through more than one path. *(DRAFT 2026-12-07, awaiting Kyle's approval)* |
+| ground lift | A switch, usually on a DI box, that disconnects the audio ground between the two sides to break a ground loop. *(DRAFT 2026-12-07, awaiting Kyle's approval)* |
 | high-pass filter (HPF) | Reduces energy below a set frequency. Also called low-cut. |
 
 ## Monitors and routing

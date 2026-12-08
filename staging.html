@@ -132,7 +132,7 @@
 <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" crossorigin="anonymous"></script>
 <!-- Bump the ?v= number whenever content.js changes so browsers fetch the new
      scenarios immediately instead of a cached copy. -->
-<script src="content-staging.js?v=242"></script>
+<script src="content-staging.js?v=243"></script>
 </head>
 <body>
 <div id="root"><div style="min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:ui-monospace,Menlo,monospace;color:#8a8a92;background:#08080a;font-size:12px;letter-spacing:1px">LOADING THE LAB…</div></div>
@@ -1119,6 +1119,58 @@ function computeAudio(s, envelope) {
     };
   }
 
+  // GROUND-LOOP HUM (isHum). A DI whose instrument is grounded at a different
+  // outlet from the console closes a loop through the cable shield, and a steady
+  // mains hum rides in on that channel's input. state.groundLoop[src] turns the
+  // loop on; state.groundLift[src] (the switch on the DI box) breaks it. The hum
+  // enters AT the preamp, so it follows the channel's gain, mute, fader, LR
+  // assign and aux sends exactly like program does, and it is there whether or
+  // not the instrument is playing. Reported as contributions.hum, a pseudo-source
+  // (not in SOURCES), so lesson conditions and the objective bars can read it.
+  // HUM_DBU sits 20 dB under the keyboard's own level: under the music, but
+  // plain in every gap. HPF does not touch it in the model, on purpose: a
+  // high-pass takes some of the 60 Hz fundamental but leaves the buzz.
+  const HUM_DBU = -30;
+  const humOn = (k) => !!(k && s.groundLoop && s.groundLoop[k] && !(s.groundLift && s.groundLift[k]));
+  const humIn = s.channels.map((ch, i) => {
+    const k = baselineChanIn[i].srcKey;
+    if (!humOn(k) || !mixerOn) return 0;
+    if (s.inputPatch && s.inputPatch[i] === 0) return 0;
+    return dbuToLin(HUM_DBU + preampDb(ch.gain)) * (ch.inputTrim != null ? ch.inputTrim : 1);
+  });
+  {
+    let hL = 0, hR = 0, hA = [0, 0, 0, 0];
+    const auxGains = [aux1MasterGain, aux2MasterGain, aux3MasterGain, aux4MasterGain];
+    for (let i = 0; i < s.channels.length; i++) {
+      if (!humIn[i]) continue;
+      const ch = s.channels[i];
+      if (ch.mute || chMutedByGroup(s, i)) continue;
+      const hPost = humIn[i] * faderGain(ch.fader) * dcaGainFor(s, i);
+      const g = panGains(ch.pan);
+      hL += hPost * g.L * toMain[i];
+      hR += hPost * g.R * toMain[i];
+      for (let n = 1; n <= 4; n++) {
+        const feed = auxIsPost(n) ? hPost : humIn[i];
+        hA[n - 1] += feed * knobGain(ch['aux' + n] || 0);
+      }
+    }
+    const hBus = {
+      mainL: hL * masterGate, mainR: hR * masterGate,
+      aux1: hA[0] * auxGains[0] * mixerGateNum, aux2: hA[1] * auxGains[1] * mixerGateNum,
+      aux3: hA[2] * auxGains[2] * mixerGateNum, aux4: hA[3] * auxGains[3] * mixerGateNum,
+    };
+    const hRet = {};
+    for (const ch of [1, 2, 3, 4, 5, 6]) { const outKey = outFan[ch]; hRet[ch] = outKey ? (hBus[outKey] || 0) : 0; }
+    contributions.hum = {
+      pa_l: (outPatch.pa_l ? (hRet[outPatch.pa_l] || 0) : 0) * spkChain.pa_l,
+      pa_r: (outPatch.pa_r ? (hRet[outPatch.pa_r] || 0) : 0) * spkChain.pa_r,
+      wedge: (outPatch.wedge ? (hRet[outPatch.wedge] || 0) : 0) * spkChain.wedge,
+      wedge2: (outPatch.wedge2 ? (hRet[outPatch.wedge2] || 0) : 0) * spkChain.wedge2,
+      wedge3: (outPatch.wedge3 ? (hRet[outPatch.wedge3] || 0) : 0) * spkChain.wedge3,
+      wedge4: (outPatch.wedge4 ? (hRet[outPatch.wedge4] || 0) : 0) * spkChain.wedge4,
+    };
+  }
+
   // PFL bus — the engineer's headphone bus. Sum of pre-fader signals of
   // every PFL-engaged channel, weighted by source. Keyed by source key so
   // the audio engine can play the same per-source synth chains it uses for
@@ -1134,6 +1186,8 @@ function computeAudio(s, envelope) {
     if (!k) continue;
     pflBus[k] = (pflBus[k] || 0) + chanIn[i].level;
     pflTotal += chanIn[i].level;
+    // A humming channel carries its hum into the cans too (pre-fader, like PFL).
+    if (humIn[i]) pflBus.hum = (pflBus.hum || 0) + humIn[i];
   }
 
   return {
@@ -3873,7 +3927,7 @@ function LaptopIcon({ size = 60, glow = false }) {
   );
 }
 
-function SourceCard({ srcKey, label, kind, diActive, muted, isTesting, onTest, onMute, onPatch, patchTarget, patchColor, signalFlowing, onOpenPlacement, compact }) {
+function SourceCard({ srcKey, label, kind, diActive, muted, isTesting, onTest, onMute, onPatch, patchTarget, patchColor, signalFlowing, onOpenPlacement, compact, groundLift, onGroundLift }) {
   // Compact = the clustered drum mics on the 16-channel stage: a small tile
   // (icon + short label + patch chip), no type sub-label or placement button, so
   // six of them pack into the kit cluster without crowding the stage.
@@ -3933,6 +3987,14 @@ function SourceCard({ srcKey, label, kind, diActive, muted, isTesting, onTest, o
           {!compact && onOpenPlacement && SOURCES[srcKey] && SOURCES[srcKey].canFeedback && (
             <div data-walk={'placement-' + srcKey} onClick={(e) => { e.stopPropagation(); onOpenPlacement(srcKey); }} className="mono ui-no-select"
               style={{ fontSize: 8, padding: '2px 6px', background: '#0a0a0c', color: 'var(--accent)', border: '1px solid #38383e', borderRadius: 2, fontWeight: 700, cursor: 'pointer', letterSpacing: 0.5 }}>PLACEMENT</div>
+          )}
+          {/* Ground lift, on DI boxes only. Disconnects the audio ground between the
+              instrument side and the console side to break a ground loop (isHum).
+              The power cables keep their safety ground; this is the DI's own switch. */}
+          {!compact && kind === 'di' && onGroundLift && (
+            <div data-walk={'gndlift-' + srcKey} onClick={(e) => { e.stopPropagation(); onGroundLift(); }} className="mono ui-no-select"
+              title="Ground lift. Breaks a ground loop between the instrument and the console. Use it when this input hums."
+              style={{ fontSize: 8, padding: '2px 6px', background: groundLift ? 'rgba(255,201,58,0.16)' : '#0a0a0c', color: groundLift ? 'var(--accent)' : 'var(--ink-3)', border: '1px solid ' + (groundLift ? 'var(--accent)' : '#38383e'), borderRadius: 2, fontWeight: 700, cursor: 'pointer', letterSpacing: 0.5 }}>{groundLift ? 'GND LIFTED' : 'GND LIFT'}</div>
           )}
           {/* Mute the source's sound only. The mic stays open, so the channel can
               still feed back and placement still matters — like an open mic on a
@@ -5409,6 +5471,8 @@ function StageRow({ state, setState, audio, sourceKeys, sourceRefs, portRefs, sn
               isTesting={state.testing === k}
               onTest={() => setState({ ...state, testing: k })}
               onMute={() => setState(s => ({ ...s, programMute: { ...s.programMute, [k]: !(s.programMute && s.programMute[k]) } }))}
+              groundLift={!!(state.groundLift && state.groundLift[k])}
+              onGroundLift={() => setState(s => ({ ...s, groundLift: { ...(s.groundLift || {}), [k]: !(s.groundLift && s.groundLift[k]) } }))}
               onPatch={() => {
                 // Cycle this source through 0 (unplugged) → 1 → … → nPorts → 0.
                 // Functional setState so a rapid double-click sees the latest
@@ -11042,6 +11106,9 @@ function App() {
       // so it reads as music, not a single drone. Lower mix gain because the
       // extra chord oscillators sum hotter than a normal two-osc source.
       playback: { f: 130.81, det: 0.7, lp: 2800, lfo: 0, type: 'triangle', chord: [164.81, 196.0, 261.63, 329.63], mixGain: 0.07 },
+      // Ground-loop hum (isHum): 60 Hz mains plus its first harmonics, low-passed
+      // into a buzz. Silent unless computeAudio reports a hum contribution.
+      hum: { f: 60, det: 0, lp: 900, lfo: 0, type: 'sawtooth', chord: [120, 180], mixGain: 0.22 },
     };
     // Band inputs (kick, snare, …) play recorded stems, not synth voices, so any
     // board source without a synth profile gets this SILENT fallback: the chain
@@ -11168,7 +11235,7 @@ function App() {
       chainsRef.current[k] = { gainL, gainR, filter, drive, shaper, makeup, envelope, hpf, analyser, mix, o1, o2, lfo, chordOscs };
     };
     buildChainRef.current = buildChain;
-    const chainKeys = [...new Set([...(state && state.cables ? Object.keys(state.cables) : []), 'playback'])];
+    const chainKeys = [...new Set([...(state && state.cables ? Object.keys(state.cables) : []), 'playback', 'hum'])];
     for (const k of chainKeys) buildChain(k);
 
     // PLAYBACK 5/6 — MUSIC / PINK toggle. The chord-pad oscillators are the
@@ -13398,7 +13465,7 @@ function BriefCard({ level, conditions, audio, phantomPop, onReset, pflClear, pf
     else if (c.min != null) pass = lvl >= c.min;
     else pass = lvl >= 0.3;
     const destLabel = c.dest === 'pa' ? 'MAINS' : c.dest === 'pa_l' ? 'MAIN · L' : c.dest === 'pa_r' ? 'MAIN · R' : c.dest === 'wedge' ? 'WEDGE 1' : c.dest === 'wedge2' ? 'WEDGE 2' : c.dest === 'wedge3' ? 'WEDGE 3' : c.dest === 'wedge4' ? 'WEDGE 4' : c.dest.toUpperCase();
-    const srcLabel = window.SOURCES[c.source]?.label || c.source;
+    const srcLabel = window.SOURCES[c.source]?.label || (c.source === 'hum' ? 'Hum' : c.source);
     const targetTxt = c.max != null && c.min == null ? `≤ ${Math.round(c.max * 100)}%` :
                       c.min != null && c.max == null ? `≥ ${Math.round(c.min * 100)}%` :
                       c.min != null && c.max != null ? `${Math.round(c.min * 100)}–${Math.round(c.max * 100)}%` :
