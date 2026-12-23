@@ -7863,11 +7863,23 @@ const CHECKLIST_URL = 'https://community.audiouniversityonline.com/c/resources/s
 
 const isValidEmail = (s) => typeof s === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());
 
-// Fire-and-forget POST to Kit's public form-subscription endpoint. Designed for
-// browser embedding (CORS open), so no backend is needed. Entry never waits on
-// this; a network/Kit failure must not trap a viewer behind the gate.
+// POST to Kit's public form-subscription endpoint. Designed for browser
+// embedding (CORS open), so no backend is needed. Kit answers 200 even when it
+// did NOT save the sign-up, so read the status in the body:
+//   'success'      saved
+//   'quarantined'  held until the visitor passes Kit's security check at `url`
+//   anything else  refused, usually the address
+// Resolves to { state: 'saved' | 'check' | 'refused' | 'offline', url }. A
+// network failure or a slow answer must not trap a viewer behind the gate, so
+// those come back 'offline' and callers let the visitor through.
+const isKitUrl = (u) => {
+  try {
+    const x = new URL(u);
+    return x.protocol === 'https:' && /(^|\.)(kit|convertkit)\.com$/.test(x.hostname);
+  } catch (e) { return false; }
+};
 function submitToKit(email, firstName) {
-  if (!KIT_FORM_ID) return Promise.resolve(false);
+  if (!KIT_FORM_ID) return Promise.resolve({ state: 'offline' });
   try {
     // Match Kit's own embed contract exactly: a form-urlencoded body with the
     // built-in `email_address` and the name as `fields[first_name]`. A top-level
@@ -7879,12 +7891,49 @@ function submitToKit(email, firstName) {
     body.set('email_address', String(email).trim());
     const fn = (firstName || '').trim();
     if (fn) body.set('fields[first_name]', fn);
-    return fetch('https://app.kit.com/forms/' + KIT_FORM_ID + '/subscriptions', {
+    const post = fetch('https://app.kit.com/forms/' + KIT_FORM_ID + '/subscriptions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' },
       body: body.toString(),
-    }).then(() => true).catch(() => false);
-  } catch (e) { return Promise.resolve(false); }
+    }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+      if (!j) return { state: 'offline' };
+      if (j.status === 'success') return { state: 'saved' };
+      if (j.status === 'quarantined' && isKitUrl(j.url)) return { state: 'check', url: j.url };
+      return { state: j.errors ? 'refused' : 'offline' };
+    }).catch(() => ({ state: 'offline' }));
+    return Promise.race([post, new Promise((done) => setTimeout(() => done({ state: 'offline' }), 8000))]);
+  } catch (e) { return Promise.resolve({ state: 'offline' }); }
+}
+
+// Kit's security check, shown the way Kit's own form script shows it: its page
+// in a frame, which posts ckjs:guard:loaded, ckjs:guard:size and
+// ckjs:guard:confirmed. If none of those arrive, the page failed, so onDone
+// runs anyway and the visitor gets in.
+function KitCheck({ url, onDone }) {
+  const ref = uR(null);
+  const doneRef = uR(onDone);
+  doneRef.current = onDone;
+  const [height, setHeight] = uS(420);
+  uE(() => {
+    let over = false;
+    const finish = () => { if (!over) { over = true; doneRef.current(); } };
+    const timer = setTimeout(finish, 15000);
+    const hear = (e) => {
+      if (!ref.current || e.source !== ref.current.contentWindow || !isKitUrl(e.origin)) return;
+      const d = e.data || {};
+      if (d.name === 'ckjs:guard:loaded' || d.name === 'ckjs:guard:size') clearTimeout(timer);
+      if (d.name === 'ckjs:guard:size' && d.height > 0) setHeight(Math.min(Math.max(d.height, 200), 900));
+      if (d.name === 'ckjs:guard:confirmed') { clearTimeout(timer); finish(); }
+    };
+    window.addEventListener('message', hear);
+    return () => { over = true; clearTimeout(timer); window.removeEventListener('message', hear); };
+  }, [url]);
+  return (
+    <>
+      <div style={{ fontSize: 12.5, color: 'var(--ink-2)', lineHeight: 1.55 }}>One quick check to finish signing up.</div>
+      <iframe ref={ref} src={url} title="Kit security check" style={{ display: 'block', width: '100%', height, border: 0, borderRadius: 6, background: '#fff' }}/>
+    </>
+  );
 }
 
 // Safely set an AudioParam target with cancel + anchor + ramp.
@@ -7989,10 +8038,23 @@ function MobileNotice({ onCapture, optedIn }) {
   const [val, setVal] = uS('');
   const [err, setErr] = uS(false);
   const [sent, setSent] = uS(false);
-  const submit = () => {
-    if (!isValidEmail(val)) { setErr(true); return; }
+  const [busy, setBusy] = uS(false);
+  const [checkUrl, setCheckUrl] = uS(null); // Kit's security check, when it asks for one
+  const finish = () => {
+    setCheckUrl(null);
     if (onCapture) onCapture(val.trim(), name.trim());
     setSent(true);
+  };
+  const submit = () => {
+    if (busy) return;
+    if (!isValidEmail(val)) { setErr(true); return; }
+    setBusy(true);
+    submitToKit(val.trim(), name.trim()).then((r) => {
+      setBusy(false);
+      if (r.state === 'check') setCheckUrl(r.url);
+      else if (r.state === 'refused') setErr(true);
+      else finish();
+    });
   };
   return (
     <div style={{
@@ -8021,6 +8083,8 @@ function MobileNotice({ onCapture, optedIn }) {
               The Lab doesn't work on mobile (the virtual mixer has too many knobs to fit on a small screen). Come back later on a desktop or laptop. Already on a computer? Make this window bigger and the Lab will load.
             </div>
           </>
+        ) : checkUrl ? (
+          <KitCheck url={checkUrl} onDone={finish}/>
         ) : !sent ? (
           <>
             <div className="mono" style={{ fontSize: 9, color: 'var(--green)', letterSpacing: 1.5, fontWeight: 700, marginBottom: 8 }}>DESKTOP ONLY</div>
@@ -8034,7 +8098,7 @@ function MobileNotice({ onCapture, optedIn }) {
               onChange={(e) => { setVal(e.target.value); if (err) setErr(false); }} onKeyDown={(e) => { if (e.key === 'Enter') submit(); }}
               style={{ width: '100%', boxSizing: 'border-box', padding: '11px 13px', fontSize: 16, background: '#0a0a0c', color: 'var(--ink)', borderRadius: 6, border: '1px solid ' + (err ? '#e05a5a' : '#2c9d52'), outline: 'none' }}/>
             {err && <div style={{ fontSize: 10.5, color: '#e98a8a', marginTop: 6 }}>That doesn't look like a valid email address.</div>}
-            <button onClick={submit} className="mono ui-no-select" style={{ width: '100%', marginTop: 10, padding: '11px 16px', fontSize: 12, fontWeight: 800, letterSpacing: 1, background: 'linear-gradient(180deg, var(--green), #2c9d52)', color: '#0a0a0c', border: '1px solid #2c9d52', borderRadius: 6, cursor: 'pointer' }}>GET THE CHECKLIST →</button>
+            <button onClick={submit} className="mono ui-no-select" style={{ width: '100%', marginTop: 10, padding: '11px 16px', fontSize: 12, fontWeight: 800, letterSpacing: 1, background: 'linear-gradient(180deg, var(--green), #2c9d52)', color: '#0a0a0c', border: '1px solid #2c9d52', borderRadius: 6, cursor: 'pointer' }}>{busy ? 'ONE MOMENT' : 'GET THE CHECKLIST →'}</button>
           </>
         ) : (
           <>
@@ -8764,17 +8828,25 @@ function EmailGate({ open, onSubmit, onSkip }) {
   const [err, setErr] = uS(false);
   const [nameErr, setNameErr] = uS(false);
   const [sent, setSent] = uS(false);
+  const [busy, setBusy] = uS(false);
+  const [checkUrl, setCheckUrl] = uS(null); // Kit's security check, when it asks for one
   if (!open) return null;
   const go = () => {
     const okName = name.trim().length > 0;
     const okEmail = isValidEmail(val);
     setNameErr(!okName); setErr(!okEmail);
     if (!okName || !okEmail) return;
-    // Fire the Kit signup right away so the lead lands even if the tab closes
+    if (busy) return;
+    // Send the Kit signup right away so the lead lands even if the tab closes
     // on the confirmation view. onSubmit (profile capture + the jump to
     // Practice) runs on CONTINUE.
-    submitToKit(val.trim(), name.trim());
-    setSent(true);
+    setBusy(true);
+    submitToKit(val.trim(), name.trim()).then((r) => {
+      setBusy(false);
+      if (r.state === 'check') setCheckUrl(r.url);
+      else if (r.state === 'refused') setErr(true);
+      else setSent(true);
+    });
   };
   return (
     <div style={{
@@ -8789,7 +8861,9 @@ function EmailGate({ open, onSubmit, onSkip }) {
       }}>
         <div className="mono" style={{ fontSize: 9.5, color: 'var(--green)', letterSpacing: 2, fontWeight: 700 }}>FREE · NEXT STEP</div>
         <div className="display" style={{ fontSize: 22, fontWeight: 800, lineHeight: 1.1 }}>You're ready for Practice Mode</div>
-        {sent ? (
+        {checkUrl ? (
+          <KitCheck url={checkUrl} onDone={() => { setCheckUrl(null); setSent(true); }}/>
+        ) : sent ? (
           <>
             <div style={{ fontSize: 12.5, color: 'var(--ink-2)', lineHeight: 1.55 }}>
               Thanks{name.trim() ? ', ' + name.trim() : ''}. Here's your link to the Soundcheck Checklist:
@@ -8842,7 +8916,7 @@ function EmailGate({ open, onSubmit, onSkip }) {
           width: '100%', padding: '11px 18px', fontSize: 12, fontWeight: 800, letterSpacing: 1,
           background: 'linear-gradient(180deg, var(--green), #2c9d52)', color: '#0a0a0c',
           border: '1px solid #2c9d52', borderRadius: 6, cursor: 'pointer',
-        }}>TRY PRACTICE MODE →</button>
+        }}>{busy ? 'ONE MOMENT' : 'TRY PRACTICE MODE →'}</button>
           </>
         )}
       </div>
@@ -10062,10 +10136,11 @@ function App() {
       saveProfile(profileRef.current);
     }
   }, []);
+  // Remembers the email here. MobileNotice and EmailGate have already sent it to
+  // Kit and read the answer, so this must not send it a second time.
   const captureEmail = (email, firstName) => {
     profileRef.current = { ...profileRef.current, email, firstName: firstName || '' };
     saveProfile(profileRef.current);
-    submitToKit(email, firstName);
     setEmailDone(true);
   };
   const skipEmail = () => {
