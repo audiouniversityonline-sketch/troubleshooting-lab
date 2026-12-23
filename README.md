@@ -1,6 +1,6 @@
 # Troubleshooting Lab
 
-An interactive mixing-console training simulator for [Audio University](https://www.youtube.com/@AudioUniversity). Single-page app, no build step (React + Babel via CDN). Free Essentials tier acts as the lead magnet; paid challenge scenarios drip in over time for members.
+An interactive mixing-console training simulator for [Audio University](https://www.youtube.com/@AudioUniversity). Single-page app, no build step (React + Babel via CDN). New scenarios are added over time.
 
 ## Files
 
@@ -14,15 +14,9 @@ Two parallel pairs — a sandbox and production. `IS_STAGING` auto-detects which
 
 Served via GitHub Pages, embedded in an iframe on the Audio University Circle community. A commit to `main` auto-deploys within about a minute.
 
-One production build, three iframe embeds that differ only by URL query (all share the full-bleed wrapper with `allow="autoplay; fullscreen"`). Base URL: `https://audiouniversityonline-sketch.github.io/troubleshooting-lab/`
+Base URL: `https://audiouniversityonline-sketch.github.io/troubleshooting-lab/`. The embeds differ only by URL query. The settings for each Circle page are kept in Audio University's private project files, not here.
 
-| Variant | Query | Placement | Behavior |
-|---|---|---|---|
-| Members | `?tier=member&v=N` | Members-only Circle page (behind the access group) | Everything unlocked, no email gate |
-| Free — cold | `?v=N` | YouTube descriptions + any public link | Full free funnel; email gate at the finale |
-| Free — opted in | `?optedin=1&v=N` | Email sales copy + the Circle Resource Library (both audiences are already on the list) | Same free funnel, email gate skipped |
-
-`&v=N` is a cache-buster the browser/CDN key on (the root `index.html` shell is cached separately from `content.js?v=N`). **On every production push, bump both `content.js?v=N` and the `&v=N` in the embeds** so members get the new shell on first load instead of a stale cached one. The `?tier=member` unlock is soft — the real paywall is the Circle access group. See `funnel-plan-2026-07-10.md` for the full distribution map and rationale.
+`&v=N` is a cache-buster the browser/CDN key on (the root `index.html` shell is cached separately from `content.js?v=N`). **On every production push, bump both `content.js?v=N` and the `&v=N` in the embeds** so visitors get the new shell on first load instead of a stale cached one.
 
 **Email sign-up:** Kit answers 200 even when it holds a sign-up for its security check, so `submitToKit` reads the status: a held visitor sees Kit's check in the box, and the tool opens once they pass it. If Kit can't be reached, or its check page never loads, the visitor gets in.
 
