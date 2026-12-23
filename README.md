@@ -24,6 +24,8 @@ One production build, three iframe embeds that differ only by URL query (all sha
 
 `&v=N` is a cache-buster the browser/CDN key on (the root `index.html` shell is cached separately from `content.js?v=N`). **On every production push, bump both `content.js?v=N` and the `&v=N` in the embeds** so members get the new shell on first load instead of a stale cached one. The `?tier=member` unlock is soft — the real paywall is the Circle access group. See `funnel-plan-2026-07-10.md` for the full distribution map and rationale.
 
+**Email sign-up:** Kit answers 200 even when it holds a sign-up for its security check, so `submitToKit` reads the status: a held visitor sees Kit's check in the box, and the tool opens once they pass it. If Kit can't be reached, or its check page never loads, the visitor gets in.
+
 ## Progress and the drip model
 
 Member progress is saved in the browser via `localStorage`, keyed by each level's **stable `id`**. Two rules keep monthly content drops from disturbing anyone's progress:
